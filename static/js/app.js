@@ -24,6 +24,7 @@
   const STORAGE_FAVS = 'gps_terrestre_favs_v1';
   const STORAGE_ROAD_CACHE = 'gps_terrestre_road_cache_v1';
   const STORAGE_HAZARDS = 'gps_terrestre_hazards_v1';
+  const STORAGE_PT_RADARS = 'gps_terrestre_pt_radars_v1';
 
   const state = {
     lat: null,
@@ -44,6 +45,11 @@
     muteSpeedAlert: false,
     lastSpeedBeep: 0,
     lastRadarBeep: 0,
+    ptRadarsEnabled: false,
+    ptRadars: [],
+    ptRadarsUpdatedAt: 0,
+    lastPtRadarSpeak: 0,
+    alertedPtRadars: {},
     autoNightMode: true,
     manualTheme: null,
     fuelConsumption: 6.0,
@@ -240,6 +246,12 @@
       if (cfg.manualTheme) state.manualTheme = cfg.manualTheme;
       if (cfg.fuelConsumption != null) state.fuelConsumption = Math.max(0.5, Number(cfg.fuelConsumption) || 6.0);
       if (cfg.keepScreenOn != null) state.keepScreenOn = Boolean(cfg.keepScreenOn);
+      if (cfg.ptRadarsEnabled != null) state.ptRadarsEnabled = Boolean(cfg.ptRadarsEnabled);
+      const cachedPt = JSON.parse(localStorage.getItem(STORAGE_PT_RADARS) || 'null');
+      if (cachedPt && Array.isArray(cachedPt.items)) {
+        state.ptRadars = cachedPt.items;
+        state.ptRadarsUpdatedAt = Number(cachedPt.updatedAt) || 0;
+      }
     } catch (e) {
       console.warn('Erro ao ler localStorage', e);
     }
@@ -248,6 +260,7 @@
     if ($('cfgMuteSpeedAlert')) $('cfgMuteSpeedAlert').checked = !!state.muteSpeedAlert;
     if ($('cfgAutoNight')) $('cfgAutoNight').checked = !!state.autoNightMode;
     if ($('cfgWakeLock')) $('cfgWakeLock').checked = !!state.keepScreenOn;
+    if ($('cfgPtRadarsLayer')) $('cfgPtRadarsLayer').checked = !!state.ptRadarsEnabled;
     if ($('cfgFuelConsumption')) $('cfgFuelConsumption').value = state.fuelConsumption.toFixed(1);
     $('hudCoordFmt').textContent = state.coordFmt;
     syncAutoRecordUI();
@@ -283,6 +296,7 @@
         manualTheme: state.manualTheme,
         fuelConsumption: state.fuelConsumption,
         keepScreenOn: state.keepScreenOn,
+        ptRadarsEnabled: state.ptRadarsEnabled,
         theme: document.body.classList.contains('theme-day') ? 'day' : 'night'
       })
     );
@@ -337,6 +351,7 @@
   const directLine = L.polyline([], { color: '#38bdf8', weight: 3, dashArray: '8,8' }).addTo(map);
   const importedTrackLayer = L.polyline([], { color: '#f59e0b', weight: 4, opacity: 0.9 }).addTo(map);
   const userHazardsLayer = L.layerGroup().addTo(map);
+  const ptRadarsLayer = L.markerClusterGroup({ maxClusterRadius: 35, disableClusteringAtZoom: 13 });
   let destMarker = null;
   const measureLine = L.polyline([], { color: '#f59e0b', weight: 3, dashArray: '6,6' }).addTo(map);
   const measureMarkers = L.layerGroup().addTo(map);
@@ -492,8 +507,154 @@
     if (info && Array.isArray(info.cameras)) {
       info.cameras.forEach((c) => consider(c.lat, c.lon, c.kind || 'radar', c.label || ''));
     }
+    if (state.ptRadarsEnabled && state.ptRadars.length > 0) {
+      state.ptRadars.forEach((r) => {
+        const lbl = r.maxspeed > 0 ? `Radar Fixo (${r.maxspeed} km/h)` : 'Radar Fixo';
+        consider(r.lat, r.lon, 'pt_radar', lbl);
+      });
+    }
     state.hazards.forEach((h) => consider(h.lat, h.lon, 'user', h.label || 'Controlo / Perigo'));
     state.nearestHazard = best;
+  }
+
+  // --- Camada Opcional de Radares Fixos (Portugal - Overpass OSM + Cache Offline) ---
+  let ptRadarsSyncing = false;
+
+  function updatePtRadarsStatusUI() {
+    const el = $('ptRadarsStatus');
+    if (!el) return;
+    if (state.ptRadars.length > 0) {
+      const dt = state.ptRadarsUpdatedAt
+        ? new Date(state.ptRadarsUpdatedAt).toLocaleDateString('pt-PT')
+        : '--';
+      el.textContent = `✅ ${state.ptRadars.length} radares fixos em cache offline (${dt}).`;
+    } else {
+      el.textContent = 'Sem radares em cache offline. Toque em Atualizar para descarregar.';
+    }
+  }
+
+  function renderPtRadarsMap() {
+    ptRadarsLayer.clearLayers();
+    if (!state.ptRadarsEnabled) {
+      if (map.hasLayer(ptRadarsLayer)) map.removeLayer(ptRadarsLayer);
+      return;
+    }
+    if (!map.hasLayer(ptRadarsLayer)) map.addLayer(ptRadarsLayer);
+    state.ptRadars.forEach((r) => {
+      const m = L.marker([r.lat, r.lon], {
+        icon: L.divIcon({
+          className: 'pt-radar-pin',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+          html: '<div style="font-size:18px;line-height:28px;text-align:center;background:rgba(185,28,28,0.92);border:2px solid #fca5a5;border-radius:50%;width:28px;height:28px;box-shadow:0 2px 6px rgba(0,0,0,0.6);">📷</div>'
+        })
+      });
+      const speedTxt = r.maxspeed > 0 ? `<br><small>Limite: <strong>${r.maxspeed} km/h</strong></small>` : '';
+      const nameTxt = r.name ? `<br><small>${escapeHtml(r.name)}</small>` : '';
+      m.bindPopup(`
+        <strong>📷 Radar Fixo (Portugal)</strong>${speedTxt}${nameTxt}<br>
+        <small>${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</small>
+      `);
+      ptRadarsLayer.addLayer(m);
+    });
+  }
+
+  async function syncPtRadars(manual = false) {
+    if (ptRadarsSyncing) return;
+    if (navigator.onLine === false) {
+      if (manual) showToast('Sem ligação à internet. A usar cache offline existente.');
+      return;
+    }
+    ptRadarsSyncing = true;
+    const statusEl = $('ptRadarsStatus');
+    const btn = $('btnSyncPtRadars');
+    if (statusEl) statusEl.textContent = '⏳ A descarregar radares fixos de Portugal (OSM)...';
+    if (btn) btn.disabled = true;
+
+    const query = '[out:json][timeout:25];area["ISO3166-1"="PT"][admin_level=2]->.pt;node(area.pt)["highway"="speed_camera"];out body;';
+    try {
+      const res = await fetch('https://overpass-api.de/api/interpreter', {
+        method: 'POST',
+        body: 'data=' + encodeURIComponent(query)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const items = [];
+      (data.elements || []).forEach((el) => {
+        if (el.lat == null || el.lon == null) return;
+        const tags = el.tags || {};
+        const maxspeed = parseOsmMaxspeed(tags.maxspeed);
+        items.push({
+          lat: Number(el.lat),
+          lon: Number(el.lon),
+          maxspeed: maxspeed > 0 ? maxspeed : 0,
+          name: tags.name || tags.ref || ''
+        });
+      });
+      state.ptRadars = items;
+      state.ptRadarsUpdatedAt = Date.now();
+      localStorage.setItem(
+        STORAGE_PT_RADARS,
+        JSON.stringify({ updatedAt: state.ptRadarsUpdatedAt, items })
+      );
+      renderPtRadarsMap();
+      updatePtRadarsStatusUI();
+      if (state.lat != null && state.lon != null) {
+        updateNearestHazard(lastRoadInfo, state.lat, state.lon);
+        updateSpeedAndRadarUI(state.speedKmh);
+      }
+      showToast(`📷 ${items.length} radares fixos (PT) guardados em cache offline!`);
+    } catch (err) {
+      updatePtRadarsStatusUI();
+      if (manual) showToast(`Erro ao atualizar radares PT: ${err.message}`);
+    } finally {
+      ptRadarsSyncing = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function checkPtRadarProximity(lat, lon) {
+    if (!state.ptRadarsEnabled || !state.ptRadars.length || lat == null || lon == null) return;
+    let nearest = null;
+    for (let i = 0; i < state.ptRadars.length; i++) {
+      const r = state.ptRadars[i];
+      const d = haversineMeters(lat, lon, r.lat, r.lon);
+      if (d < 400 && (!nearest || d < nearest.dist)) {
+        nearest = { dist: d, radar: r };
+      }
+    }
+    if (!nearest) return;
+
+    const now = Date.now();
+    const key = `${nearest.radar.lat.toFixed(5)},${nearest.radar.lon.toFixed(5)}`;
+    const lastForKey = state.alertedPtRadars[key] || 0;
+    if (now - lastForKey < 60000 || now - state.lastPtRadarSpeak < 15000) return;
+
+    // Prune stale entries
+    Object.keys(state.alertedPtRadars).forEach((k) => {
+      if (now - state.alertedPtRadars[k] > 120000) delete state.alertedPtRadars[k];
+    });
+
+    state.alertedPtRadars[key] = now;
+    state.lastPtRadarSpeak = now;
+
+    if (!state.muteSpeedAlert) {
+      beepAlert();
+      const distRounded = Math.max(50, Math.round(nearest.dist / 10) * 10);
+      const spdMsg = nearest.radar.maxspeed > 0
+        ? ` Limite ${nearest.radar.maxspeed} quilómetros por hora.`
+        : '';
+      speakPT(`Atenção, radar fixo a ${distRounded} metros.${spdMsg}`);
+    }
+  }
+
+  function openWazeAlerts() {
+    const wazeUrl = 'https://waze.com/ul';
+    const win = window.open(wazeUrl, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      window.location.href = wazeUrl;
+    }
+    showToast('🔔 A abrir Waze sem destino (deixe em segundo plano para avisos sonoros)');
   }
 
   let lastRoadInfo = null;
@@ -590,7 +751,8 @@
       const h = state.nearestHazard;
       const d = Math.round(h.dist);
       let msg = `📷 Radar / Controlo a ${d} m`;
-      if (h.kind === 'camera') msg = `📹 Câmara de Trânsito a ${d} m`;
+      if (h.kind === 'pt_radar') msg = `📷 ${h.label || 'Radar Fixo'} a ${d} m`;
+      else if (h.kind === 'camera') msg = `📹 Câmara de Trânsito a ${d} m`;
       else if (h.kind === 'police') msg = `🚔 ${h.label || 'Posto GNR / PSP'} a ${d} m`;
       else if (h.kind === 'user') msg = `🚔 Controlo / Perigo a ${d} m`;
       radar.style.display = 'inline-block';
@@ -683,8 +845,9 @@
       }
     }
 
-    // Speed limit & radar alert (road maxspeed + manual speedLimit)
+    // Speed limit & radar alert (road maxspeed + manual speedLimit + PT fixed radars)
     fetchRoadLimitsAndRadars(lat, lon);
+    checkPtRadarProximity(lat, lon);
     updateSpeedAndRadarUI(spdKmh);
     if (state.autoNightMode && !state.manualTheme) applyNightMode();
 
@@ -1855,6 +2018,27 @@
 
   $('btnShareLoc').addEventListener('click', shareCurrentLocation);
   if ($('btnQuickShareMap')) $('btnQuickShareMap').addEventListener('click', shareCurrentLocation);
+  if ($('btnWazeTop')) $('btnWazeTop').addEventListener('click', openWazeAlerts);
+  if ($('btnWazeMenu')) $('btnWazeMenu').addEventListener('click', openWazeAlerts);
+  if ($('cfgPtRadarsLayer')) {
+    $('cfgPtRadarsLayer').addEventListener('change', (e) => {
+      state.ptRadarsEnabled = Boolean(e.target.checked);
+      saveCfg();
+      renderPtRadarsMap();
+      if (state.lat != null && state.lon != null) {
+        updateNearestHazard(lastRoadInfo, state.lat, state.lon);
+        updateSpeedAndRadarUI(state.speedKmh);
+      }
+      if (state.ptRadarsEnabled && state.ptRadars.length === 0 && navigator.onLine !== false) {
+        syncPtRadars(true);
+      } else {
+        showToast(state.ptRadarsEnabled ? '📷 Camada de Radares Fixos (PT) ativada' : '📷 Camada de Radares Fixos (PT) desativada');
+      }
+    });
+  }
+  if ($('btnSyncPtRadars')) {
+    $('btnSyncPtRadars').addEventListener('click', () => syncPtRadars(true));
+  }
   if ($('btnReportHazard')) {
     $('btnReportHazard').addEventListener('click', () => {
       if (state.lat == null) return showToast('A aguardar sinal GPS...');
@@ -2126,6 +2310,8 @@
   loadStorage();
   renderFavoritesBar();
   renderUserHazardsMap();
+  renderPtRadarsMap();
+  updatePtRadarsStatusUI();
   renderWaypointsMap();
   renderWaypointsList();
   renderTracksList();

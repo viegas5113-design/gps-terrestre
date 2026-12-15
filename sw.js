@@ -1,5 +1,5 @@
-// Cache v6 - Radares, Câmaras, Postos GNR/PSP & Controlo na Estrada
-const CACHE_SHELL = 'gps-terrestre-shell-v6';
+// Cache v7 - Avisos Waze & Camada Offline Radares Fixos (Portugal)
+const CACHE_SHELL = 'gps-terrestre-shell-v7';
 const CACHE_TILES = 'gps-terrestre-tiles-v1';
 
 const SHELL_FILES = [
