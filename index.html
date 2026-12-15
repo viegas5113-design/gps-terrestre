@@ -39,7 +39,6 @@
       </div>
 
       <div class="top-actions">
-        <button id="btnWazeTop" class="btn-icon btn-waze" title="🔔 Avisos Waze (abre Waze sem destino)">🔔</button>
         <button id="btnGithubPanel" class="btn-icon active" title="Painel GitHub & QR Code">🐙</button>
         <button id="btnVoice" class="btn-icon active" title="Voz de Navegação (PT)">🔊</button>
         <button id="btnWakeLock" class="btn-icon" title="Manter Ecrã Ligado">💡</button>
@@ -344,19 +343,22 @@
           <button id="btnShareLoc" class="btn btn-primary" style="margin-top:6px;">📤 Partilhar Minha Posição</button>
         </div>
 
-        <div class="list-card">
-          <div class="list-card-title">🔔 Avisos Waze em Segundo Plano</div>
-          <div class="list-card-sub">Abre o Waze sem destino para receber avisos sonoros enquanto navega no GPS Terrestre.</div>
-          <button id="btnWazeMenu" class="btn" style="margin-top:6px;width:100%;">🔔 Avisos Waze</button>
-        </div>
+        <div class="list-card" style="gap:10px;">
+          <div class="list-card-title">🚨 Alertas de Condução (Waze & Radares)</div>
 
-        <div class="list-card">
-          <label class="toggle-row-inline" for="cfgPtRadarsLayer">
-            <span class="list-card-title">📷 Radares Fixos (Portugal)</span>
-            <input id="cfgPtRadarsLayer" class="toggle-switch" type="checkbox">
-          </label>
-          <div id="ptRadarsStatus" class="list-card-sub" style="margin-top:4px;">Camada opcional offline (OpenStreetMap).</div>
-          <button id="btnSyncPtRadars" class="btn btn-sm" style="margin-top:6px;width:100%;">🔄 Atualizar Cache Offline de Radares</button>
+          <div style="display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px solid var(--border);">
+            <div class="list-card-sub">Abre a app Waze sem destino para receber avisos sonoros em segundo plano enquanto navega no GPS Terrestre.</div>
+            <button id="btnWazeMenu" class="btn btn-primary" style="width:100%;min-height:44px;">🔔 Avisos Waze</button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--border);">
+            <label class="toggle-row-inline" for="cfgPtRadarsLayer" style="min-height:40px;">
+              <span style="font-size:13px;font-weight:700;">📷 Radares Fixos (Portugal)</span>
+              <input id="cfgPtRadarsLayer" class="toggle-switch" type="checkbox">
+            </label>
+            <div id="ptRadarsStatus" class="list-card-sub">Camada opcional offline (OpenStreetMap).</div>
+            <button id="btnSyncPtRadars" class="btn" style="width:100%;min-height:44px;">🔄 Atualizar Cache Offline de Radares</button>
+          </div>
         </div>
 
         <div class="list-card">

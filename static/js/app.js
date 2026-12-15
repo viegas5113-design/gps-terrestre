@@ -395,9 +395,10 @@
       <div style="min-width:170px;font-family:sans-serif;">
         <div style="font-weight:700;margin-bottom:4px;">📍 Ponto no Mapa</div>
         <div style="font-size:11px;color:#475569;margin-bottom:8px;">${lat.toFixed(5)}, ${lng.toFixed(5)} · Dist: ${distTxt}</div>
-        <div style="display:flex;gap:6px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button onclick="window._gpsApp.routeTo(${lat},${lng},'Destino no Mapa')" style="flex:1;padding:6px;border:none;border-radius:6px;background:#10b981;color:#052e16;font-weight:700;cursor:pointer;">🧭 Ir</button>
           <button onclick="window._gpsApp.openSaveWpt(${lat},${lng})" style="flex:1;padding:6px;border:none;border-radius:6px;background:#0f172a;color:#fff;font-weight:700;cursor:pointer;">⭐ Guardar</button>
+          <button onclick="window._gpsApp.openWazeNav(${lat},${lng})" style="flex-basis:100%;padding:6px;border:none;border-radius:6px;background:#33ccff;color:#0f172a;font-weight:700;cursor:pointer;">🚗 Levar no Waze</button>
         </div>
       </div>
     `;
@@ -649,12 +650,23 @@
   }
 
   function openWazeAlerts() {
-    const wazeUrl = 'https://waze.com/ul';
-    const win = window.open(wazeUrl, '_blank', 'noopener,noreferrer');
-    if (!win) {
-      window.location.href = wazeUrl;
-    }
-    showToast('🔔 A abrir Waze sem destino (deixe em segundo plano para avisos sonoros)');
+    window.location.href = 'waze://';
+    setTimeout(() => {
+      if (!document.hidden) {
+        window.location.href = 'https://waze.com/ul';
+      }
+    }, 1000);
+    showToast('🔔 A abrir Waze em segundo plano para avisos sonoros...');
+  }
+
+  function openWazeNav(lat, lon) {
+    window.location.href = `waze://?ll=${lat},${lon}&navigate=yes`;
+    setTimeout(() => {
+      if (!document.hidden) {
+        window.location.href = `https://waze.com/ul?ll=${lat},${lon}&navigate=yes`;
+      }
+    }, 1000);
+    showToast('🚗 A abrir destino no Waze...');
   }
 
   let lastRoadInfo = null;
@@ -2018,7 +2030,6 @@
 
   $('btnShareLoc').addEventListener('click', shareCurrentLocation);
   if ($('btnQuickShareMap')) $('btnQuickShareMap').addEventListener('click', shareCurrentLocation);
-  if ($('btnWazeTop')) $('btnWazeTop').addEventListener('click', openWazeAlerts);
   if ($('btnWazeMenu')) $('btnWazeMenu').addEventListener('click', openWazeAlerts);
   if ($('cfgPtRadarsLayer')) {
     $('cfgPtRadarsLayer').addEventListener('change', (e) => {
@@ -2299,7 +2310,7 @@
   });
 
   // Expose popup callbacks
-  window._gpsApp = { routeTo, openSaveWpt, clearCar, removeHazard };
+  window._gpsApp = { routeTo, openSaveWpt, clearCar, removeHazard, openWazeNav };
 
   // Service Worker Registration
   if ('serviceWorker' in navigator) {
