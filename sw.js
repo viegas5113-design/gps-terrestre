@@ -1,5 +1,5 @@
-// Cache v8 - Menu Alertas Condução, Waze Nativo (waze://) & Radares Fixos PT
-const CACHE_SHELL = 'gps-terrestre-shell-v8';
+// Cache v9 - Auto-atualização PWA, Menu Alertas Condução, Waze Nativo & Radares Fixos PT
+const CACHE_SHELL = 'gps-terrestre-shell-v9';
 const CACHE_TILES = 'gps-terrestre-tiles-v1';
 
 const SHELL_FILES = [
