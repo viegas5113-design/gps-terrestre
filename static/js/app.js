@@ -2031,6 +2031,7 @@
   $('btnShareLoc').addEventListener('click', shareCurrentLocation);
   if ($('btnQuickShareMap')) $('btnQuickShareMap').addEventListener('click', shareCurrentLocation);
   if ($('btnWazeMenu')) $('btnWazeMenu').addEventListener('click', openWazeAlerts);
+  if ($('btnQuickWazeMap')) $('btnQuickWazeMap').addEventListener('click', openWazeAlerts);
   if ($('cfgPtRadarsLayer')) {
     $('cfgPtRadarsLayer').addEventListener('change', (e) => {
       state.ptRadarsEnabled = Boolean(e.target.checked);
