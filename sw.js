@@ -1,5 +1,5 @@
 // Cache v10 - Sem HTTP cache no App Shell + Auto-atualização PWA
-const CACHE_SHELL = 'gps-terrestre-shell-v10';
+const CACHE_SHELL = 'gps-terrestre-shell-v11';
 const CACHE_TILES = 'gps-terrestre-tiles-v1';
 
 const SHELL_FILES = [
