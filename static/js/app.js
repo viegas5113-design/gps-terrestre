@@ -2223,6 +2223,25 @@
     showToast('Link GitHub Pages copiado!');
   });
 
+  if ($('btnForceUpdateApp')) {
+    $('btnForceUpdateApp').addEventListener('click', async () => {
+      showToast('🔄 A procurar nova versão...');
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(
+            keys.filter((k) => k.startsWith('gps-terrestre-shell')).map((k) => caches.delete(k))
+          );
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.update()));
+        }
+      } catch (_) {}
+      window.location.reload();
+    });
+  }
+
   $('btnGhBackup').addEventListener('click', async () => {
     const token = $('ghTokenInput').value.trim();
     if (!token) return showToast('Introduza um token GitHub (permissão gist).');

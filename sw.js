@@ -1,5 +1,5 @@
-// Cache v9 - Auto-atualização PWA, Menu Alertas Condução, Waze Nativo & Radares Fixos PT
-const CACHE_SHELL = 'gps-terrestre-shell-v9';
+// Cache v10 - Sem HTTP cache no App Shell + Auto-atualização PWA
+const CACHE_SHELL = 'gps-terrestre-shell-v10';
 const CACHE_TILES = 'gps-terrestre-tiles-v1';
 
 const SHELL_FILES = [
@@ -21,7 +21,15 @@ const SHELL_FILES = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_SHELL).then((cache) => cache.addAll(SHELL_FILES))
+    caches.open(CACHE_SHELL).then((cache) =>
+      Promise.all(
+        SHELL_FILES.map((url) =>
+          fetch(new Request(url, { cache: 'no-cache' })).then((resp) => {
+            if (resp && resp.ok) return cache.put(url, resp);
+          })
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -72,9 +80,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App shell: Network first, fallback to cache
+  // App shell: Network first (bypass HTTP cache), fallback to cache
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((resp) => {
         if (resp && resp.ok && req.url.startsWith(self.location.origin)) {
           const copy = resp.clone();
