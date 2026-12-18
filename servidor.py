@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Servidor Autónomo para GPS Terrestre Pro (PWA) + Cloudflare Tunnel HTTPS.
-Porta local: 8100 (não interfere com os serviços náuticos existentes).
+Porta local: 8101 (não interfere com os serviços náuticos existentes).
 """
 
 import os
@@ -15,7 +15,7 @@ from pathlib import Path
 import qrcode
 
 DIR_WEB = Path(__file__).resolve().parent
-PORTA = 8100
+PORTA = 8101
 LOG_TUNNEL = Path("/tmp/cf_tunnel_gps_terrestre.log")
 FICHEIRO_LINK = Path("/home/luis/Secretária/LINK_GPS_TERRESTRE.txt")
 FICHEIRO_QR = Path("/home/luis/Secretária/QRCODE_GPS_TERRESTRE.png")
